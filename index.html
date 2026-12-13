@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kunlik marafon</title>
+    <!-- Telegram Mini App rasmiy skripti -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        /* Asosiy o'zgaruvchilar va Yangi yil palitrasi */
+        :root {
+            --bg-color: #f4f7f5;
+            --card-bg: #ffffff;
+            --text-color: #1a2421;
+            --hint-color: #64748b;
+            --border-color: rgba(0, 0, 0, 0.08);
+            
+            /* Bayramona ranglar */
+            --festive-red: #d92638;
+            --festive-red-dark: #b01b2a;
+            --festive-green: #16794c;
+            --festive-gold: #e5a93b;
+            --festive-gold-bg: rgba(229, 169, 59, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.5;
+            overflow-x: hidden;
+            padding-bottom: 100px; /* Pastki tugmalar uchun joy */
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* Qor yog'ishi uchun kanvas */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        /* Asosiy konteyner */
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Yuqori bayramona banner */
+        .header-card {
+            background: linear-gradient(135deg, var(--festive-red) 0%, #991622 100%);
+            color: #ffffff;
+            border-radius: 20px;
+            padding: 22px 18px;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(217, 38, 56, 0.25);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 16px;
+            border: 2px solid var(--festive-gold);
+        }
+
+        .header-card::before {
+            content: "❄️";
+            position: absolute;
+            top: 10px;
+            left: 14px;
+            font-size: 20px;
+            opacity: 0.4;
+        }
+
+        .header-card::after {
+            content: "🎅";
+            position: absolute;
+            bottom: 8px;
+            right: 14px;
+            font-size: 24px;
+            opacity: 0.85;
+        }
+
+        .header-title {
+            font-size: 24px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            letter-spacing: -0.3px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .header-desc {
+            font-size: 14px;
+            opacity: 0.95;
+            max-width: 90%;
+            margin: 0 auto;
+        }
+
+        /* Taymer bloki */
+        .timer-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 14px;
+            color: #fff8e7;
+        }
+
+        /* Umumiy karta uslubi */
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+        }
+
+        /* Kunlik progress bo'limi */
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .progress-title {
+            font-size: 15px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .progress-count {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--festive-green);
+            background: rgba(22, 121, 76, 0.12);
+            padding: 3px 10px;
+            border-radius: 12px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 12px;
+            background-color: var(--border-color);
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--festive-green), #25a56a, var(--festive-gold));
+            border-radius: 10px;
+            transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .progress-note {
+            font-size: 12px;
+            color: var(--hint-color);
+            margin-top: 8px;
+            text-align: right;
+        }
+
+        /* Reyting bo'limi */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: 17px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .leaderboard-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            transition: transform 0.15s ease;
+        }
+
+        /* Top 3 o'rinlar uchun maxsus bezak */
+        .leaderboard-item.top-1 {
+            background: linear-gradient(90deg, rgba(229, 169, 59, 0.18), rgba(229, 169, 59, 0.04));
+            border-color: rgba(229, 169, 59, 0.5);
+        }
+
+        .leaderboard-item.top-2 {
+            background: linear-gradient(90deg, rgba(148, 163, 184, 0.16), rgba(148, 163, 184, 0.03));
+            border-color: rgba(148, 163, 184, 0.4);
+        }
+
+        .leaderboard-item.top-3 {
+            background: linear-gradient(90deg, rgba(180, 83, 9, 0.14), rgba(180, 83, 9, 0.03));
+            border-color: rgba(180, 83, 9, 0.35);
+        }
+
+        /* Joriy foydalanuvchi ajratib ko'rsatilishi */
+        .leaderboard-item.is-me {
+            border: 1.5px solid var(--festive-green);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .rank-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 800;
+            flex-shrink: 0;
+            background-color: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+        }
+
+        .top-1 .rank-badge {
+            background-color: var(--festive-gold);
+            color: #ffffff;
+            border: none;
+            font-size: 15px;
+        }
+
+        .top-2 .rank-badge {
+            background-color: #94a3b8;
+            color: #ffffff;
+            border: none;
+            font-size: 15px;
+        }
+
+        .top-3 .rank-badge {
+            background-color: #b45309;
+            color: #ffffff;
+            border: none;
+            font-size: 15px;
+        }
+
+        .user-name {
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-score {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--festive-red);
+            background-color: rgba(217, 38, 56, 0.1);
+            padding: 4px 10px;
+            border-radius: 10px;
+            flex-shrink: 0;
+        }
+
+        /* Pastki qotirilgan tugmalar paneli */
+        .bottom-actions {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--card-bg);
+            border-top: 1px solid var(--border-color);
+            padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+            box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+        }
+
+        .actions-inner {
+            max-width: 480px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 14px;
+            padding: 14px 16px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.1s ease, opacity 0.2s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            flex: 2;
+            background: linear-gradient(135deg, var(--festive-green) 0%, #115e3b 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(22, 121, 76, 0.3);
+        }
+
+        .btn-secondary {
+            flex: 1;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+        }
+
+        /* Yuklanish va xabar bildirishnomasi */
+        .toast {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-80px);
+            background-color: #1e293b;
+            color: #ffffff;
+            padding: 10px 18px;
+            border-radius: 24px;
+            font-size: 13px;
+            font-weight: 600;
+            z-index: 10000;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .spin {
+            display: inline-block;
+            animation: rotate 0.7s linear infinite;
+        }
+
+        @keyframes rotate {
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Qor yog'ishi kanvasi -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Bildirishnoma (Toast) -->
+    <div id="toast" class="toast">Ma'lumotlar yangilandi</div>
+
+    <div class="container">
+        <!-- Sarlavha va tavsif -->
+        <header class="header-card">
+            <h1 class="header-title">🎄 Kunlik marafon</h1>
+            <p class="header-desc">Do'st taklif qiling, ball oling. Hisob 00:00 da yangilanadi.</p>
+            <div class="timer-badge" id="countdown-timer">
+                ⏳ Kun tugashiga: -- soat -- daqiqa
+            </div>
+        </header>
+
+        <!-- Kunlik takliflar progressi -->
+        <section class="card">
+            <div class="progress-header">
+                <span class="progress-title">🎅 Bugungi takliflar</span>
+                <span class="progress-count" id="invite-counter">0 / 5</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progress-bar"></div>
+            </div>
+            <p class="progress-note" id="progress-status">Kunlik limit: maksimum 5 ta do'st</p>
+        </section>
+
+        <!-- Bugungi reyting -->
+        <section class="card">
+            <div class="section-header">
+                <h2 class="section-title">🏆 Bugungi reyting</h2>
+                <span style="font-size: 12px; color: var(--hint-color);">Top 10</span>
+            </div>
+            <ul class="leaderboard-list" id="leaderboard-list">
+                <!-- Ro'yxat JavaScript orqali to'ldiriladi -->
+            </ul>
+        </section>
+    </div>
+
+    <!-- Pastki tugmalar -->
+    <div class="bottom-actions">
+        <div class="actions-inner">
+            <button type="button" class="btn btn-primary" id="invite-btn">
+                🎁 Taklif qilish
+            </button>
+            <button type="button" class="btn btn-secondary" id="refresh-btn">
+                <span id="refresh-icon">🔄</span> Yangilash
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Telegram WebApp obyektini xavfsiz olish
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+        // Kunlik maksimal takliflar soni
+        const MAX_DAILY_INVITES = 5;
+        // Bot username
+        const BOT_USERNAME = "Archa_marafoni_bot";
+
+        /**
+         * Telegram WebApp ni ishga tushirish va mavzu ranglarini moslashtirish
+         */
+        function initTelegramApp() {
+            if (!tg) return;
+
+            try {
+                tg.ready();
+                tg.expand();
+                applyTelegramTheme();
+
+                // Mavzu o'zgarganda ranglarni qayta moslash
+                tg.onEvent("themeChanged", applyTelegramTheme);
+            } catch (e) {
+                console.warn("Telegram WebApp initsializatsiyasida xatolik:", e);
+            }
+        }
+
+        /**
+         * Telegram themeParams dan ranglarni olib CSS o'zgaruvchilarga qo'llash
+         */
+        function applyTelegramTheme() {
+            if (!tg || !tg.themeParams) return;
+
+            const theme = tg.themeParams;
+            const root = document.documentElement;
+            const isDark = tg.colorScheme === "dark";
+
+            if (theme.bg_color) {
+                root.style.setProperty("--bg-color", theme.bg_color);
+            } else if (isDark) {
+                root.style.setProperty("--bg-color", "#141a17");
+            }
+
+            if (theme.secondary_bg_color) {
+                root.style.setProperty("--card-bg", theme.secondary_bg_color);
+            } else if (isDark) {
+                root.style.setProperty("--card-bg", "#1e2622");
+            }
+
+            if (theme.text_color) {
+                root.style.setProperty("--text-color", theme.text_color);
+            } else if (isDark) {
+                root.style.setProperty("--text-color", "#f1f5f9");
+            }
+
+            if (theme.hint_color) {
+                root.style.setProperty("--hint-color", theme.hint_color);
+            } else if (isDark) {
+                root.style.setProperty("--hint-color", "#94a3b8");
+            }
+
+            if (isDark) {
+                root.style.setProperty("--border-color", "rgba(255, 255, 255, 0.1)");
+            } else {
+                root.style.setProperty("--border-color", "rgba(0, 0, 0, 0.08)");
+            }
+        }
+
+        /**
+         * Foydalanuvchi ID sini xavfsiz olish
+         */
+        function getUserId() {
+            try {
+                if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
+                    return tg.initDataUnsafe.user.id;
+                }
+            } catch (e) {
+                console.warn("Foydalanuvchi ID sini olishda xatolik:", e);
+            }
+            // Telegram tashqarisida yoki ma'lumot bo'lmaganda zaxira ID
+            return "guest";
+        }
+
+        /**
+         * Toshkent vaqti (UTC+5) bo'yicha 00:00 gacha qolgan vaqtni hisoblash
+         */
+        function updateTashkentCountdown() {
+            const timerEl = document.getElementById("countdown-timer");
+            if (!timerEl) return;
+
+            const now = new Date();
+            // Joriy UTC millisekundiga +5 soat (Toshkent vaqti) qo'shamiz
+            const tashkentOffsetMs = 5 * 60 * 60 * 1000;
+            const tashkentNow = new Date(now.getTime() + tashkentOffsetMs);
+
+            // Toshkent vaqti bo'yicha keyingi kun 00:00:00
+            const tashkentMidnight = new Date(Date.UTC(
+                tashkentNow.getUTCFullYear(),
+                tashkentNow.getUTCMonth(),
+                tashkentNow.getUTCDate() + 1,
+                0, 0, 0, 0
+            ));
+
+            const diffMs = tashkentMidnight.getTime() - tashkentNow.getTime();
+            const totalMinutes = Math.max(0, Math.floor(diffMs / (1000 * 60)));
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = totalMinutes % 60;
+
+            timerEl.textContent = `⏳ Kun tugashiga: ${hours} soat ${minutes} daqiqa`;
+        }
+
+        /**
+         * Serverdan marafon ma'lumotlarini olish funksiyasi
+         * Keyinchalik haqiqiy API (fetch) ulash uchun tayyor tuzilma
+         */
+        async function fetchMarathonData() {
+            // Simulyatsiya qilingan kechikish (real API so'roviga o'xshash uchun)
+            await new Promise(resolve => setTimeout(resolve, 250));
+
+            const currentUserName = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name)
+                ? tg.initDataUnsafe.user.first_name
+                : "Siz";
+
+            // Hozircha demo ma'lumotlar
+            return {
+                todayInvites: 3,
+                leaderboard: [
+                    { id: 101, name: "Azizbek Karimov", score: 50 },
+                    { id: 102, name: "Madina Rasulova", score: 50 },
+                    { id: 103, name: "Jasur Toshmatov", score: 40 },
+                    { id: 104, name: "Dilnoza Alimova", score: 40 },
+                    { id: 105, name: currentUserName, score: 30, isCurrentUser: true },
+                    { id: 106, name: "Sardor Qodirov", score: 30 },
+                    { id: 107, name: "Nilufar Xasanova", score: 20 },
+                    { id: 108, name: "Bekzod Nurmatov", score: 20 },
+                    { id: 109, name: "Zarina Yusupova", score: 10 },
+                    { id: 110, name: "Otabek Mirzayev", score: 10 }
+                ]
+            };
+        }
+
+        /**
+         * Olingan ma'lumotlarni ekranga chizish
+         */
+        function renderDashboard(data) {
+            if (!data) return;
+
+            // 1. Progress barni yangilash
+            const count = Math.min(Math.max(0, Number(data.todayInvites) || 0), MAX_DAILY_INVITES);
+            const percent = (count / MAX_DAILY_INVITES) * 100;
+
+            const counterEl = document.getElementById("invite-counter");
+            const barEl = document.getElementById("progress-bar");
+            const statusEl = document.getElementById("progress-status");
+
+            if (counterEl) counterEl.textContent = `${count} / ${MAX_DAILY_INVITES}`;
+            if (barEl) barEl.style.width = `${percent}%`;
+            if (statusEl) {
+                statusEl.textContent = count >= MAX_DAILY_INVITES
+                    ? "🎉 Bugungi maksimal limitga yetdingiz!"
+                    : `Yana ${MAX_DAILY_INVITES - count} ta do'st taklif qilish mumkin`;
+            }
+
+            // 2. Reyting ro'yxatini chizish (faqat 10 ta o'rin)
+            const listEl = document.getElementById("leaderboard-list");
+            if (!listEl) return;
+
+            const items = Array.isArray(data.leaderboard) ? data.leaderboard.slice(0, 10) : [];
+            listEl.innerHTML = "";
+
+            if (items.length === 0) {
+                listEl.innerHTML = `<li class="leaderboard-item" style="justify-content:center; color: var(--hint-color);">Hozircha ma'lumot yo'q</li>`;
+                return;
+            }
+
+            items.forEach((item, index) => {
+                const rank = index + 1;
+                const li = document.createElement("li");
+                li.className = "leaderboard-item";
+
+                if (rank === 1) li.classList.add("top-1");
+                else if (rank === 2) li.classList.add("top-2");
+                else if (rank === 3) li.classList.add("top-3");
+
+                if (item.isCurrentUser) li.classList.add("is-me");
+
+                let rankDisplay = rank;
+                if (rank === 1) rankDisplay = "🥇";
+                else if (rank === 2) rankDisplay = "🥈";
+                else if (rank === 3) rankDisplay = "🥉";
+
+                const safeName = escapeHtml(item.name || "Noma'lum ishtirokchi");
+                const safeScore = Number(item.score) || 0;
+
+                li.innerHTML = `
+                    <div class="user-info">
+                        <span class="rank-badge">${rankDisplay}</span>
+                        <span class="user-name">${safeName}${item.isCurrentUser ? " (Siz)" : ""}</span>
+                    </div>
+                    <span class="user-score">${safeScore} ball</span>
+                `;
+
+                listEl.appendChild(li);
+            });
+        }
+
+        /**
+         * XSS hujumlaridan himoyalanish uchun matnni tozalash
+         */
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * Qisqa bildirishnoma ko'rsatish
+         */
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.add("show");
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2200);
+        }
+
+        /**
+         * "🎁 Taklif qilish" tugmasi bosilganda Telegram orqali ulashish
+         */
+        function handleInviteClick() {
+            const userId = getUserId();
+            const referralLink = `https://t.me/${BOT_USERNAME}?start=${userId}`;
+            const shareText = "🎄 Yangi yil kunlik marafonida qatnashing va sovg'alar yutib oling!";
+            const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(shareText)}`;
+
+            try {
+                if (tg && typeof tg.openTelegramLink === "function") {
+                    tg.openTelegramLink(telegramShareUrl);
+                } else {
+                    window.open(telegramShareUrl, "_blank");
+                }
+            } catch (e) {
+                console.warn("Ulashish oynasini ochishda xatolik:", e);
+                window.open(telegramShareUrl, "_blank");
+            }
+        }
+
+        /**
+         * "🔄 Yangilash" tugmasi bosilganda ma'lumotlarni qayta yuklash
+         */
+        async function handleRefreshClick() {
+            const icon = document.getElementById("refresh-icon");
+            if (icon) icon.classList.add("spin");
+
+            try {
+                const data = await fetchMarathonData();
+                renderDashboard(data);
+                updateTashkentCountdown();
+                showToast("✅ Ma'lumotlar yangilandi");
+            } catch (e) {
+                showToast("⚠️ Yangilashda xatolik yuz berdi");
+            } finally {
+                if (icon) {
+                    setTimeout(() => icon.classList.remove("spin"), 350);
+                }
+            }
+        }
+
+        /**
+         * Yengil va unumdor qor yog'ishi animatsiyasi (Canvas)
+         */
+        function initSnowAnimation() {
+            const canvas = document.getElementById("snow-canvas");
+            if (!canvas) return;
+            const ctx = canvas.getContext("2d");
+
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            // Telefon unumdorligini saqlash uchun optimal qor parchalari soni
+            const flakeCount = Math.min(35, Math.floor(width / 12));
+            const flakes = [];
+
+            for (let i = 0; i < flakeCount; i++) {
+                flakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 2.5 + 1.2,
+                    speedY: Math.random() * 0.8 + 0.4,
+                    speedX: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.5 + 0.3
+                });
+            }
+
+            let resizeTimeout;
+            window.addEventListener("resize", () => {
+                clearTimeout(resizeTimeout);
+                resizeTimeout = setTimeout(() => {
+                    width = canvas.width = window.innerWidth;
+                    height = canvas.height = window.innerHeight;
+                }, 150);
+            });
+
+            function drawSnow() {
+                ctx.clearRect(0, 0, width, height);
+
+                // Qorong'i yoki yorug' fonda ham ko'rinadigan och moviy-oq rang
+                const isDark = tg && tg.colorScheme === "dark";
+                ctx.fillStyle = isDark ? "rgba(255, 255, 255, 0.75)" : "rgba(186, 218, 245, 0.85)";
+
+                ctx.beginPath();
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    ctx.moveTo(f.x, f.y);
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+
+                    f.y += f.speedY;
+                    f.x += f.speedX;
+
+                    if (f.y > height) {
+                        f.y = -5;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width) f.x = 0;
+                    else if (f.x < 0) f.x = width;
+                }
+                ctx.fill();
+
+                requestAnimationFrame(drawSnow);
+            }
+
+            requestAnimationFrame(drawSnow);
+        }
+
+        // Sahifa to'liq yuklanganda barcha modullarni ishga tushirish
+        document.addEventListener("DOMContentLoaded", async () => {
+            initTelegramApp();
+            initSnowAnimation();
+
+            // Taymerni darhol ishga tushirish va har 30 soniyada yangilash
+            updateTashkentCountdown();
+            setInterval(updateTashkentCountdown, 30000);
+
+            // Tugmalarga hodisalarni biriktirish
+            const inviteBtn = document.getElementById("invite-btn");
+            const refreshBtn = document.getElementById("refresh-btn");
+
+            if (inviteBtn) inviteBtn.addEventListener("click", handleInviteClick);
+            if (refreshBtn) refreshBtn.addEventListener("click", handleRefreshClick);
+
+            // Boshlang'ich ma'lumotlarni yuklash
+            try {
+                const initialData = await fetchMarathonData();
+                renderDashboard(initialData);
+            } catch (e) {
+                console.error("Boshlang'ich ma'lumotlarni yuklashda xatolik:", e);
+            }
+        });
+    </script>
+</body>
+</html>
